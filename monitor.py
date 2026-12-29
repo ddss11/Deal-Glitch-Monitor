@@ -983,6 +983,19 @@ def main():
     local_now = now.astimezone(TZ)
     state = load_state()
 
+    if os.environ.get("TEST_NOTIFY") == "1":
+        report = (
+            f"Тест уведомления · {local_now.strftime('%d.%m %H:%M')} America/New_York · ZIP {ZIP}\n"
+            "Если видишь это сообщение — бот подключён, и отчёты о дилах будут приходить сюда."
+        )
+        delivered = send_telegram(report, state)
+        save_state(state)
+        write_summary(
+            "Тест уведомления: " + ("Telegram — отправлено" if delivered else "Telegram не сработал, причина в логе выше")
+        )
+        print("[info] тест уведомления:", "ok" if delivered else "fail", flush=True)
+        return 0
+
     if not time_to_run(local_now, state):
         print(f"[info] не окно запуска ({local_now.strftime('%H:%M %Z')})", flush=True)
         write_summary(f"Не окно запуска ({local_now.strftime('%H:%M %Z')}) — пропуск.")
@@ -1012,6 +1025,7 @@ def main():
     write_report(report, local_now)
 
     delivered = send_telegram(report, state)
+    write_summary("Доставка: " + ("Telegram" if delivered else "issue в GitHub (Telegram не сработал или не настроен)"))
     if not delivered:
         create_github_issue(report, local_now)
 
