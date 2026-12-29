@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Глитчи и дилы · 34771</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f1115;
+    color: #e7e9ee;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: #8b93a3; font-size: 14px; margin: 0 0 18px; }
+  .card {
+    background: #171a21;
+    border: 1px solid #242936;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .status { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #b6bdcc; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #4a5162; flex: none; }
+  .dot.ok { background: #3ddc84; }
+  .dot.wait { background: #f0b429; }
+  .report {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    color: #e7e9ee;
+  }
+  .report a { color: #6ea8fe; word-break: break-all; }
+  .muted { color: #8b93a3; font-size: 14px; }
+  button {
+    appearance: none;
+    background: #232937;
+    color: #e7e9ee;
+    border: 1px solid #2e3648;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 14px;
+  }
+  button:active { transform: scale(0.98); }
+  a.btn {
+    display: inline-block;
+    text-decoration: none;
+    background: #2b4f8f;
+    color: #fff;
+    border: 1px solid #3a63ad;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 15px;
+  }
+  a.btn:active { transform: scale(0.98); }
+  footer { color: #697084; font-size: 13px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Глитчи и сильные дилы</h1>
+  <p class="sub">ZIP 34771 · St. Cloud / Lake Nona, FL · проверка в 9:00 и 21:00 по Нью-Йорку</p>
+
+  <div class="card">
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="status">Загружаю последний отчёт…</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <a class="btn" href="https://github.com/ddss11/Deal-Glitch-Monitor/actions/workflows/monitor.yml" target="_blank" rel="noopener">Проверить сейчас</a>
+    <p class="muted" style="margin:10px 0 0">
+      Откроется GitHub Actions. Там кнопка <b>Run workflow</b> → <b>Run workflow</b> — проверка запустится сразу,
+      без ожидания 9:00 или 21:00. Нужен вход в GitHub; через пару минут нажми «Обновить» ниже.
+    </p>
+  </div>
+
+  <div class="card">
+    <pre class="report" id="report">…</pre>
+  </div>
+
+  <button id="refresh">Обновить</button>
+
+  <footer>
+    Отчёт появляется здесь после каждой проверки, если что-то прошло фильтр.
+    Пусто — значит за последние 12 часов сильных дилов не было.
+  </footer>
+</main>
+
+<script>
+const reportEl = document.getElementById("report");
+const statusEl = document.getElementById("status");
+const dotEl = document.getElementById("dot");
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function linkify(text) {
+  return escapeHtml(text).replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+    const clean = url.replace(/[.,;)]+$/, "");
+    const tail = url.slice(clean.length);
+    return '<a href="' + clean + '" target="_blank" rel="noopener">' + clean + "</a>" + tail;
+  });
+}
+
+function formatLocal(iso) {
+  try {
+    const date = new Date(iso);
+    return date.toLocaleString("ru-RU", {
+      timeZone: "America/New_York",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch (err) {
+    return iso;
+  }
+}
+
+async function loadReport() {
+  reportEl.textContent = "…";
+  dotEl.className = "dot";
+  statusEl.textContent = "Загружаю последний отчёт…";
+
+  try {
+    const res = await fetch("reports/latest.md", { cache: "no-store" });
+    if (!res.ok) {
+      reportEl.innerHTML = '<span class="muted">Отчётов пока нет — за последнюю проверку ничего не прошло фильтр.</span>';
+    } else {
+      const text = (await res.text()).trim();
+      if (!text) {
+        reportEl.innerHTML = '<span class="muted">Отчёт пустой.</span>';
+      } else {
+        reportEl.innerHTML = linkify(text);
+      }
+    }
+  } catch (err) {
+    reportEl.innerHTML = '<span class="muted">Не удалось загрузить отчёт.</span>';
+  }
+
+  try {
+    const res = await fetch("state/state.json", { cache: "no-store" });
+    const state = await res.json();
+    if (state && state.last_run) {
+      dotEl.className = "dot ok";
+      statusEl.textContent = "Последняя проверка: " + formatLocal(state.last_run) + " (NY)";
+    } else {
+      dotEl.className = "dot wait";
+      statusEl.textContent = "Проверок ещё не было — расписание стартует в ближайшие 9:00 или 21:00.";
+    }
+  } catch (err) {
+    dotEl.className = "dot wait";
+    statusEl.textContent = "Расписание ещё не запускалось.";
+  }
+}
+
+document.getElementById("refresh").addEventListener("click", loadReport);
+loadReport();
+</script>
+</body>
+</html>

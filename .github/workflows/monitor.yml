@@ -1,0 +1,56 @@
+name: Glitch & deal monitor
+
+on:
+  schedule:
+    # 13:00 и 14:00 UTC = 9:00 по Нью-Йорку (зимой/летом), 01:00 и 02:00 UTC = 21:00.
+    # Внутри monitor.py лишние запуски отсекаются по местному времени и паузе 5 часов.
+    - cron: "0 13,14,1,2 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Запустить сейчас, без проверки времени"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: deal-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run monitor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+        run: python3 monitor.py
+
+      - name: Commit report and state
+        run: |
+          git config user.name "deal-monitor"
+          git config user.email "deal-monitor@users.noreply.github.com"
+          git add reports state
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "monitor: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase origin main || true
+          git push
