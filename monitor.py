@@ -879,15 +879,57 @@ def resale_math(price, orig):
     return resale, profit, local
 
 
+SKIP_WORDS = {
+    "the", "and", "with", "for", "from", "free", "new", "sale", "deal", "deals", "off", "at", "in",
+    "on", "to", "of", "w", "only", "was", "now", "reg", "regular", "price", "shipping", "ship",
+    "amazon", "walmart", "lowes", "lowe's", "target", "costco", "ebay", "woot", "best", "buy",
+    "homedepot", "depot", "staples", "newegg", "sam's", "club", "select", "stores", "store",
+}
+
+
+def _title_tokens(title):
+    text = re.sub(r"\$\s?[\d,.]+", " ", (title or "").lower())
+    return {w for w in re.findall(r"[a-z0-9]+", text) if len(w) > 1 and w not in SKIP_WORDS}
+
+
 def norm_key(title):
-    skip = {"the", "and", "with", "for", "from", "free", "new", "sale", "off", "deal", "deals"}
-    words = [w for w in re.findall(r"[a-z0-9]+", title.lower()) if w not in skip and len(w) > 1]
-    return hashlib.sha1(" ".join(words[:8]).encode("utf-8")).hexdigest()[:16]
+    words = sorted(_title_tokens(title))
+    return hashlib.sha1(" ".join(words[:12]).encode("utf-8")).hexdigest()[:16]
+
+
+def similar_titles(a, b):
+    """Считаем один товар одним дилом, даже если источники назвали его по-разному."""
+    ta, tb = _title_tokens(a), _title_tokens(b)
+    if not ta or not tb:
+        return False
+    common = len(ta & tb)
+    return common >= 5 and common / min(len(ta), len(tb)) >= 0.8
+
+
+def _close_price(a, b):
+    return abs(a - b) <= max(5.0, 0.15 * max(a, b))
+
+
+def is_duplicate(item, selected, seen):
+    price = item["price"] or 0.0
+    for other in selected:
+        if similar_titles(item["title"], other["title"]) and _close_price(price, other["price"] or 0.0):
+            return True
+    for record in seen.values():
+        old_price = record.get("price")
+        if old_price is None:
+            continue
+        old_price = float(old_price)
+        # уже присылали этот товар; повторяем, только если цена заметно упала
+        if price >= old_price * PRICE_DROP_REPEAT and similar_titles(item["title"], record.get("title") or ""):
+            return True
+    return False
 
 
 def select(items, stores, state, now):
     seen = state.get("seen") or {}
     resale, home, clothes = [], [], []
+    selected = []
     used_keys = set()
     for item in items:
         key = norm_key(item["title"])
@@ -911,6 +953,9 @@ def select(items, stores, state, now):
                 continue  # penny без магазина рядом не присылаем
         item["store_mention"] = store_mention_
 
+        if is_duplicate(item, selected, seen):
+            continue
+
         if item["is_resale_cat"] and (item["orig"] or item["bypass"]):
             if item["pct"] is None and not item["bypass"]:
                 continue
@@ -922,6 +967,7 @@ def select(items, stores, state, now):
                         item["profit"] = profit
                         item["local_profit"] = local
                         resale.append(item)
+                        selected.append(item)
                         used_keys.add(key)
                         continue
 
@@ -937,6 +983,7 @@ def select(items, stores, state, now):
                 continue
             item["saving"] = saving
             clothes.append(item)
+            selected.append(item)
             used_keys.add(key)
             continue
 
@@ -953,6 +1000,7 @@ def select(items, stores, state, now):
                 continue
             item["saving"] = saving
             home.append(item)
+            selected.append(item)
             used_keys.add(key)
 
     resale.sort(key=lambda x: x.get("profit", 0), reverse=True)
