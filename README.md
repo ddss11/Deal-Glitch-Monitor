@@ -3,9 +3,10 @@
 Мониторинг глитчей и сильных дилов для **ZIP 34771** (St. Cloud / Lake Nona, FL),
 часовой пояс America/New_York.
 
-Работает в GitHub Actions по расписанию: около **9:00** и **21:00** по Нью-Йорку,
-смотрит посты за последние 12 часов и присылает отчёт только если что-то прошло
-фильтр. Ничего не покупает, не заказывает и никому не пишет.
+Работает в GitHub Actions по расписанию: **каждые 2 часа** (если с прошлой проверки
+прошло меньше 90 минут, запуск пропускается). Смотрит посты за последние ~3 часа и
+присылает отчёт только если что-то прошло фильтр. Ничего не покупает, не заказывает
+и никому не пишет.
 
 ## Что настроено
 
@@ -24,7 +25,15 @@
 ## Источники
 
 Работают без входа: Slickdeals (frontpage RSS), DealNews (RSS), Reddit r/deals и r/Frugal,
-The Krazy Coupon Lady. Если источник недоступен — пропускается молча.
+The Krazy Coupon Lady, Deals Finders (RSS), TechBargains (RSS), HighDealRadar (JSON
+/api/deals), **ClearanceFinds** (JSON api.clearancefinds.com — Lowe's clearance, цены и
+остатки по магазинам) и **Hidden Clearances** (JSON api.hiddenclearances.com). Если
+источник недоступен — пропускается молча.
+
+Одежда вынесена в отдельный блок «ОДЕЖДА»: скидка от 60%, экономия от $30
+(или бесплатно/глитч), до 3 позиций; в перепродажу одежда не идёт.
+
+Не подключён: dealmoon.com — тяжёлая страница на китайском, где почти всё одежда.
 
 **X (Twitter)** — аккаунты @glitchaddicts, @glitchtoriches, @PriceErrors, @spieltimes,
 @dropperdeals, @hiddenclearance читаются через Apify (`apify/twitter-scraper`), если в

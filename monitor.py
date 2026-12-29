@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -38,9 +39,10 @@ except Exception:  # на всякий случай, если в системе 
 ZIP = "34771"
 LAT, LON = 28.2586, -81.2861  # St. Cloud, FL (центр ZIP 34771)
 
-WINDOW_HOURS = 12          # смотрим посты за последние ~12 часов
+WINDOW_HOURS = 3           # смотрим посты за последние ~3 часа (проверка каждые 2 часа)
 RESALE_MIN_PCT = 35.0      # минимальная скидка для перепродажи
 HOME_MIN_PCT = 40.0        # минимальная скидка для дома/себя
+APPAREL_MIN_PCT = 60.0     # минимальная скидка для одежды (отдельный блок)
 RESALE_MIN_PROFIT = 50.0   # ожидаемая чистая прибыль, $
 HOME_MIN_SAVING = 30.0     # минимальная экономия для дома/себя, $
 FREE_MAX_PRICE = 5.0       # бесплатное / почти бесплатное
@@ -52,6 +54,7 @@ TAX_RATE = 0.075           # налог с продаж во Флориде, о�
 
 MAX_RESALE = 5
 MAX_HOME = 3
+MAX_CLOTHES = 3
 
 STORE_RADIUS_M = 24140     # 15 миль
 STORES_TTL_DAYS = 30
@@ -76,19 +79,19 @@ FALLBACK_CITIES = [
 UA = "Mozilla/5.0 (compatible; DealGlitchMonitor/1.0)"
 
 
-def http_get(url, timeout=30, retries=2):
+def http_get(url, timeout=30, retries=2, headers=None):
     last = None
     for attempt in range(retries + 1):
         try:
-            req = urllib.request.Request(
-                url,
-                headers={
-                    "User-Agent": UA,
-                    "Accept": "*/*",
-                    "Accept-Language": "en-US,en;q=0.9",
-                    "Accept-Encoding": "identity",
-                },
-            )
+            hdrs = {
+                "User-Agent": UA,
+                "Accept": "*/*",
+                "Accept-Language": "en-US,en;q=0.9",
+                "Accept-Encoding": "identity",
+            }
+            if headers:
+                hdrs.update(headers)
+            req = urllib.request.Request(url, headers=hdrs)
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read().decode("utf-8", "replace")
         except Exception as exc:  # сеть, 403, таймаут — просто пробуем ещё
@@ -377,6 +380,10 @@ def parse_rss_items(xml_text):
             extra["expires"] = parse_dt(item.findtext(dn + "expires"))
         if item.find(dn + "price") is not None:
             extra["price"] = to_num(item.findtext(dn + "price"))
+        if "retailer" not in extra and item.find("vendorname") is not None:
+            extra["retailer"] = (item.findtext("vendorname") or "").strip()
+        if "category" not in extra and item.find("category") is not None:
+            extra["category"] = (item.findtext("category") or "").strip()
         out.append(
             {
                 "title": strip_html(title),
@@ -450,6 +457,146 @@ def fetch_kcl():
     return []
 
 
+def fetch_techbargains():
+    """TechBargains: RSS 0.91, в заголовке — цена и магазин в теге vendorname."""
+    xml_text = http_get("https://www.techbargains.com/rss.xml", retries=1)
+    return parse_rss_items(xml_text)
+
+
+def fetch_dealsfinders():
+    """Deals Finders: обычный WordPress RSS, цены и «Reg $X» прямо в заголовке."""
+    xml_text = http_get("https://dealsfinders.com/feed/", retries=1)
+    return parse_rss_items(xml_text)
+
+
+def fetch_clearancefinds():
+    """ClearanceFinds: открытый JSON API (Lowe's clearance: цена, старая цена, магазины)."""
+    text = http_get(
+        "https://api.clearancefinds.com/api/deals/filter?limit=60&sortBy=recently_updated",
+        timeout=60,
+        retries=1,
+    )
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        print(f"[warn] clearancefinds json: {exc}", flush=True)
+        return []
+    out = []
+    for deal in data.get("deals") or []:
+        if deal.get("isPremiumOnly"):
+            continue
+        title = strip_html(deal.get("title") or "")
+        url = deal.get("affiliateLink") or ""
+        if not title or not url:
+            continue
+        category = deal.get("category") if isinstance(deal.get("category"), dict) else {}
+        platform = deal.get("platformType") if isinstance(deal.get("platformType"), dict) else {}
+        summary = deal.get("locationSummary") if isinstance(deal.get("locationSummary"), dict) else {}
+        note = " ".join(x for x in [category.get("name") or "", summary.get("availabilityLabel") or ""] if x)
+        out.append(
+            {
+                "title": title,
+                "link": url,
+                "text": f"{strip_html(deal.get('description') or '')} {note}".strip(),
+                "published": parse_dt(deal.get("updatedAt") or deal.get("createdAt")),
+                "extra": {
+                    "price": to_num(deal.get("discountedPrice")),
+                    "orig": to_num(deal.get("originalPrice")),
+                    "retailer": platform.get("name") or "Lowe's",
+                    "category": category.get("name") or "",
+                },
+            }
+        )
+    return out
+
+
+def fetch_hiddenclearances():
+    """Hidden Clearances: открытый JSON API; нужен заголовок X-Anon-Id со случайным UUID."""
+    headers = {
+        "X-Anon-Id": str(uuid.uuid4()),
+        "Origin": "https://www.hiddenclearances.com",
+        "Referer": "https://www.hiddenclearances.com/",
+    }
+    text = http_get(
+        "https://api.hiddenclearances.com/api/v2/feed/for-you/guest?limit=50&posts=true",
+        timeout=60,
+        retries=1,
+        headers=headers,
+    )
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        print(f"[warn] hiddenclearances json: {exc}", flush=True)
+        return []
+    out = []
+    for item in (data.get("data") or {}).get("items") or []:
+        if item.get("isExpired") or item.get("locked") or item.get("premium"):
+            continue
+        title = strip_html(item.get("title") or item.get("headline") or "")
+        slug = item.get("slug") or ""
+        if not title or not slug:
+            continue
+        body = strip_html(item.get("body") or "")
+        retailer = str(item.get("retailer") or "").replace("_", " ").title()
+        if retailer.lower() in ("", "other", "mavelylife"):
+            retailer = guess_retailer(f"{title} {body}")
+        out.append(
+            {
+                "title": title,
+                "link": f"https://www.hiddenclearances.com/deals/{slug}",
+                "text": body,
+                "published": parse_dt(item.get("createdAt")),
+                "extra": {
+                    "price": to_num(item.get("price")),
+                    "orig": to_num(item.get("originalPrice")),
+                    "retailer": retailer,
+                    "category": ", ".join(t.get("label") or "" for t in (item.get("tags") or [])),
+                },
+            }
+        )
+    return out
+
+
+def fetch_highdealradar():
+    """HighDealRadar: открытый JSON /api/deals с oldPrice/currentPrice/discount."""
+    text = http_get("https://highdealradar.bot.nu/api/deals", timeout=90, retries=1)
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        print(f"[warn] highdealradar json: {exc}", flush=True)
+        return []
+    out = []
+    for deal in data if isinstance(data, list) else []:
+        if (deal.get("status") or "ACTIVE").upper() != "ACTIVE":
+            continue
+        url = deal.get("productUrl") or ""
+        title = strip_html(deal.get("title") or "")
+        if not url or not title:
+            continue
+        pub = parse_dt(deal.get("updatedAt") or deal.get("createdAt"))
+        out.append(
+            {
+                "title": title,
+                "link": url,
+                "text": strip_html(deal.get("description") or ""),
+                "published": pub,
+                "extra": {
+                    "price": to_num(deal.get("currentPrice")),
+                    "orig": to_num(deal.get("oldPrice")),
+                    "retailer": ((deal.get("store") or {}).get("name") or "").strip(),
+                    "category": ((deal.get("category") or {}).get("name") or "").strip(),
+                },
+            }
+        )
+    return out
+
+
 X_ACCOUNTS = [
     "glitchaddicts", "glitchtoriches", "PriceErrors",
     "spieltimes", "dropperdeals", "hiddenclearance",
@@ -461,7 +608,7 @@ def fetch_x():
     token = os.environ.get("APIFY_TOKEN")
     if not token:
         return []
-    payload = {"twitterHandles": X_ACCOUNTS, "maxItems": 60, "sort": "Latest"}
+    payload = {"twitterHandles": X_ACCOUNTS, "maxItems": 20, "sort": "Latest"}
     try:
         text = http_post_json(
             f"https://api.apify.com/v2/acts/apify~twitter-scraper/run-sync-get-dataset-items?token={token}",
@@ -511,6 +658,11 @@ def collect_raw():
         ("Reddit r/deals", lambda: fetch_reddit("deals")),
         ("Reddit r/Frugal", lambda: fetch_reddit("Frugal")),
         ("Krazy Coupon Lady", fetch_kcl),
+        ("TechBargains", fetch_techbargains),
+        ("Deals Finders", fetch_dealsfinders),
+        ("HighDealRadar", fetch_highdealradar),
+        ("ClearanceFinds", fetch_clearancefinds),
+        ("Hidden Clearances", fetch_hiddenclearances),
         ("X (Twitter)", fetch_x),
     ):
         try:
@@ -672,8 +824,12 @@ def evaluate(row, stores, now):
     price, orig, pct = extract_prices(title, text)
     if price is None and extra.get("price"):
         price = extra["price"]
+    if orig is None and extra.get("orig"):
+        orig = extra["orig"]
     if price is None:
         return None  # без цены — engagement-bait или не дил
+    if orig and price and pct is None and orig > price:
+        pct = (orig - price) / orig * 100.0
 
     flags = set()
     if GLITCH_RE.search(blob):
@@ -731,7 +887,7 @@ def norm_key(title):
 
 def select(items, stores, state, now):
     seen = state.get("seen") or {}
-    resale, home = [], []
+    resale, home, clothes = [], [], []
     used_keys = set()
     for item in items:
         key = norm_key(item["title"])
@@ -769,6 +925,21 @@ def select(items, stores, state, now):
                         used_keys.add(key)
                         continue
 
+        if item["is_apparel"]:
+            # одежда — отдельный блок: порог 60%, перепродажа по одежде не считается
+            passes_pct = (item["pct"] or 0) >= APPAREL_MIN_PCT or item["bypass"] or item["price"] <= FREE_MAX_PRICE
+            if not passes_pct:
+                continue
+            saving = (item["orig"] - item["price"]) if item["orig"] else None
+            if saving is None and item["price"] > FREE_MAX_PRICE:
+                continue
+            if saving is not None and saving < HOME_MIN_SAVING and item["price"] > FREE_MAX_PRICE:
+                continue
+            item["saving"] = saving
+            clothes.append(item)
+            used_keys.add(key)
+            continue
+
         if item["is_home_cat"]:
             if item["is_food"] and item["price"] > FREE_MAX_PRICE:
                 continue
@@ -786,7 +957,8 @@ def select(items, stores, state, now):
 
     resale.sort(key=lambda x: x.get("profit", 0), reverse=True)
     home.sort(key=lambda x: (x.get("saving") or 0), reverse=True)
-    return resale[:MAX_RESALE], home[:MAX_HOME]
+    clothes.sort(key=lambda x: (x.get("saving") or 0), reverse=True)
+    return resale[:MAX_RESALE], home[:MAX_HOME], clothes[:MAX_CLOTHES]
 
 
 # --------------------------------------------------------------------------
@@ -821,7 +993,8 @@ def describe(item, stores, stream, index):
     else:
         saving = item.get("saving")
         saving_txt = f"экономия {money(saving)}" if saving else "бесплатно/почти бесплатно"
-        lines.append(f"   Для дома/себя · {saving_txt}")
+        label = "Одежда" if stream == "clothes" else "Для дома/себя"
+        lines.append(f"   {label} · {saving_txt}")
 
     if item["chain"]:
         lines.append(f"   {store_line(item['chain'], stores, item['store_mention'])}")
@@ -841,7 +1014,7 @@ def describe(item, stores, stream, index):
     return "\n".join(lines)
 
 
-def build_report(resale, home, stores, local_now):
+def build_report(resale, home, clothes, stores, local_now):
     stamp = local_now.strftime("%d.%m %H:%M")
     parts = [f"Глитчи и сильные дилы · {stamp} America/New_York · ZIP {ZIP}"]
     if resale:
@@ -849,6 +1022,11 @@ def build_report(resale, home, stores, local_now):
         parts.append("ПЕРЕПРОДАЖА")
         for i, item in enumerate(resale, 1):
             parts.append(describe(item, stores, "resale", i))
+    if clothes:
+        parts.append("")
+        parts.append("ОДЕЖДА (скидка от 60%)")
+        for i, item in enumerate(clothes, 1):
+            parts.append(describe(item, stores, "clothes", i))
     if home:
         parts.append("")
         parts.append("ДЛЯ ДОМА / ДЛЯ СЕБЯ")
@@ -966,19 +1144,17 @@ def create_github_issue(report, local_now):
 # --------------------------------------------------------------------------
 
 def time_to_run(local_now, state):
-    """Пускаем в окно 9:00–12:00 и 21:00–23:00 по Нью-Йорку, но не чаще раза в 4 часа.
+    """Расписание — каждые 2 часа; запускаем, если с прошлой проверки прошло не меньше 90 минут.
 
-    Расписание GitHub срабатывает с задержкой (обычно 5–30 минут, иногда больше),
-    поэтому в окне несколько попыток: первая удачная делает проверку, остальные выходят.
+    GitHub запускает cron с задержкой, поэтому 90-минутная пауза не даёт
+    задвоить проверку, а пропущенный слот догоняется следующим запуском.
     """
     if os.environ.get("FORCE_RUN") == "1":
         return True
-    if local_now.hour not in (9, 10, 11, 12, 21, 22, 23):
-        return False
     last = parse_dt(state.get("last_run") or "")
     if last:
         gap = (datetime.now(timezone.utc) - last).total_seconds()
-        if gap < 4 * 3600:
+        if gap < 90 * 60:
             return False
     return True
 
@@ -1018,12 +1194,12 @@ def main():
         if item:
             items.append(item)
 
-    resale, home = select(items, stores, state, now)
-    print(f"[info] прошло фильтр: перепродажа {len(resale)}, дом {len(home)}", flush=True)
-    write_summary(f"\nПрошло фильтр: перепродажа {len(resale)}, для дома {len(home)}")
+    resale, home, clothes = select(items, stores, state, now)
+    print(f"[info] прошло фильтр: перепродажа {len(resale)}, дом {len(home)}, одежда {len(clothes)}", flush=True)
+    write_summary(f"\nПрошло фильтр: перепродажа {len(resale)}, для дома {len(home)}, одежда {len(clothes)}")
 
     state["last_run"] = now.isoformat()
-    if not resale and not home:
+    if not resale and not home and not clothes:
         save_state(state)
         print("[info] ничего не прошло — молчим", flush=True)
         if os.environ.get("MANUAL_RUN") == "1":
@@ -1035,10 +1211,10 @@ def main():
             save_state(state)
             write_summary("Ручная проверка: новых дилов нет, Telegram " + ("— отправлено" if delivered else "— не сработал"))
         else:
-            write_summary("Отчёт не отправлен: за последние 12 часов ничего не прошло фильтр.")
+            write_summary("Отчёт не отправлен: за последние 3 часа ничего не прошло фильтр.")
         return 0
 
-    report = build_report(resale, home, stores, local_now)
+    report = build_report(resale, home, clothes, stores, local_now)
     write_report(report, local_now)
 
     delivered = send_telegram(report, state)
@@ -1047,7 +1223,7 @@ def main():
         create_github_issue(report, local_now)
 
     seen = state.setdefault("seen", {})
-    for item in resale + home:
+    for item in resale + home + clothes:
         old = seen.get(item["key"])
         seen[item["key"]] = {
             "first": (old or {}).get("first") or now.isoformat(),
