@@ -1,5 +1,78 @@
 {
- "last_run": null,
- "seen": {},
+ "last_run": "2026-12-29T03:54:56.474301+00:00",
+ "seen": {
+  "1802754cd6823489": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 69.99,
+   "title": "Google Nest Wi-Fi Pro 6E AXE5400 Mesh Router (Linen) $70"
+  },
+  "2f922d6189e33907": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 50.0,
+   "title": "PUMA Men's Avant Tour Leather Golf Shoes for $50"
+  },
+  "323576db079424f8": {
+   "first": "2026-12-29T03:15:01.039949+00:00",
+   "notified": "2026-12-29T03:15:01.039949+00:00",
+   "price": 4.25,
+   "title": "Select Home Depot Stores: 5-Pc Husky Torx Screwdriver Set $4.25 (In-Store Only)"
+  },
+  "32d120f3814f1454": {
+   "first": "2026-12-29T02:39:52.016595+00:00",
+   "notified": "2026-12-29T02:39:52.016595+00:00",
+   "price": 70.0,
+   "title": "Rectangular Rainfall Shower Head w/ 8-Mode Magnetic Handheld for $70"
+  },
+  "46045ac7e5038b37": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 365.0,
+   "title": "Google Pixel 11 512GB Android Smartphone for Mint Mobile for $365 + free expedited shipping"
+  },
+  "6431f3d32d6487e4": {
+   "first": "2026-12-29T02:45:03.698538+00:00",
+   "notified": "2026-12-29T02:45:03.698538+00:00",
+   "price": 49.0,
+   "title": "Surundo Virtual Electric Air Drum Set w/ Bluetooth Speaker $49"
+  },
+  "6be7f099a00e41b5": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 120.0,
+   "title": "Samsonite Freeform 2-Piece Hardside Luggage Set for $120"
+  },
+  "8bb1fe43d7a213f0": {
+   "first": "2026-12-29T02:45:03.698538+00:00",
+   "notified": "2026-12-29T02:45:03.698538+00:00",
+   "price": 1.99,
+   "title": "Prime Video Digital Deals for From $1.99/mo. for 2 Months"
+  },
+  "977115fd20afdde1": {
+   "first": "2026-12-29T02:39:52.016595+00:00",
+   "notified": "2026-12-29T02:39:52.016595+00:00",
+   "price": 100.0,
+   "title": "eufy Security Video Doorbell E340 w/ 2K Dual Cameras & 8GB Local Storage for $100"
+  },
+  "9966231406c7c2ce": {
+   "first": "2026-12-29T02:45:03.698538+00:00",
+   "notified": "2026-12-29T02:45:03.698538+00:00",
+   "price": 20.0,
+   "title": "Sega Virtua Fighter 5 R.E.V.O. World Stage 30th Anniversary Edition for Nintendo Switch 2 for $20"
+  },
+  "9ff0ba75e04023f3": {
+   "first": "2026-12-29T02:39:52.016595+00:00",
+   "notified": "2026-12-29T02:39:52.016595+00:00",
+   "price": 84.0,
+   "title": "Amazon Echo Dot Max Smart Speaker Bundle w/ USB-C Charging Stand for $84"
+  },
+  "e86c940622f5d869": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 150.0,
+   "title": "Under Desk Walking Pad Treadmill w/ 10% Incline & Remote Control for $150"
+  }
+ },
  "stores": {}
 }
