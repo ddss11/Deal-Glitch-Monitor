@@ -26,11 +26,16 @@
 Работают без входа: Slickdeals (frontpage RSS), DealNews (RSS), Reddit r/deals и r/Frugal,
 The Krazy Coupon Lady. Если источник недоступен — пропускается молча.
 
-Facebook-группы и X-аккаунты (Glitch Community, Home Depot One Cent Items,
-Home Depot Penny and Clearance Deals, Walmart Clearance Deals & 90% Discount,
-Deals Glitches & Free Things, Glitch Society; @glitchaddicts, @glitchtoriches,
-@PriceErrors, @spieltimes, @dropperdeals, @hiddenclearance) без входа не отдаются —
-их нужно подключать через платный скрапер/RSS-мост.
+**X (Twitter)** — аккаунты @glitchaddicts, @glitchtoriches, @PriceErrors, @spieltimes,
+@dropperdeals, @hiddenclearance читаются через Apify (`apify/twitter-scraper`), если в
+Settings → Secrets and variables → Actions добавлен секрет `APIFY_TOKEN` (бесплатный
+тариф Apify: https://apify.com, токен в Console → Settings → API & Integrations).
+Без токена источник просто пропускается.
+
+**Facebook-группы** (Glitch Community, Home Depot One Cent Items, Home Depot Penny and
+Clearance Deals, Walmart Clearance Deals & 90% Discount, Deals Glitches & Free Things,
+Glitch Society) без входа не отдаются; их можно подключить тем же Apify-токеном
+(актор для Facebook-групп) — код пока не написан.
 
 ## Куда приходит отчёт
 

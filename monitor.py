@@ -107,13 +107,13 @@ def http_post_form(url, data, timeout=40):
         return resp.read().decode("utf-8", "replace")
 
 
-def http_post_json(url, payload, headers=None):
+def http_post_json(url, payload, headers=None, timeout=40):
     body = json.dumps(payload).encode("utf-8")
     hdrs = {"User-Agent": UA, "Content-Type": "application/json", "Accept": "application/vnd.github+json"}
     if headers:
         hdrs.update(headers)
     req = urllib.request.Request(url, data=body, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=40) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", "replace")
 
 
@@ -450,6 +450,47 @@ def fetch_kcl():
     return []
 
 
+X_ACCOUNTS = [
+    "glitchaddicts", "glitchtoriches", "PriceErrors",
+    "spieltimes", "dropperdeals", "hiddenclearance",
+]
+
+
+def fetch_x():
+    """X (Twitter) через Apify: нужен секрет APIFY_TOKEN, без него источник молча пропускается."""
+    token = os.environ.get("APIFY_TOKEN")
+    if not token:
+        return []
+    payload = {"twitterHandles": X_ACCOUNTS, "maxItems": 60, "sort": "Latest"}
+    try:
+        text = http_post_json(
+            f"https://api.apify.com/v2/acts/apify~twitter-scraper/run-sync-get-dataset-items?token={token}",
+            payload,
+            timeout=280,
+        )
+        data = json.loads(text)
+    except Exception as exc:
+        print(f"[warn] X (apify): {exc}", flush=True)
+        return []
+    out = []
+    for tw in data if isinstance(data, list) else []:
+        body = (tw.get("text") or tw.get("fullText") or "").strip()
+        url = tw.get("twitterUrl") or tw.get("url") or ""
+        pub = parse_dt(tw.get("createdAt") or tw.get("created_at"))
+        if not body or not url or pub is None:
+            continue
+        out.append(
+            {
+                "title": body[:140],
+                "link": url,
+                "text": body,
+                "published": pub,
+                "extra": {"retailer": guess_retailer(body)},
+            }
+        )
+    return out
+
+
 def write_summary(text):
     """Пишет строку в сводку запуска GitHub Actions (видно на странице run)."""
     path = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -470,6 +511,7 @@ def collect_raw():
         ("Reddit r/deals", lambda: fetch_reddit("deals")),
         ("Reddit r/Frugal", lambda: fetch_reddit("Frugal")),
         ("Krazy Coupon Lady", fetch_kcl),
+        ("X (Twitter)", fetch_x),
     ):
         try:
             got = fetcher()
