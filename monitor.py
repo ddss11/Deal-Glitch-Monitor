@@ -966,14 +966,19 @@ def create_github_issue(report, local_now):
 # --------------------------------------------------------------------------
 
 def time_to_run(local_now, state):
+    """Пускаем в окно 9:00–12:00 и 21:00–23:00 по Нью-Йорку, но не чаще раза в 4 часа.
+
+    Расписание GitHub срабатывает с задержкой (обычно 5–30 минут, иногда больше),
+    поэтому в окне несколько попыток: первая удачная делает проверку, остальные выходят.
+    """
     if os.environ.get("FORCE_RUN") == "1":
         return True
-    if local_now.hour not in (9, 10, 21, 22):
+    if local_now.hour not in (9, 10, 11, 12, 21, 22, 23):
         return False
     last = parse_dt(state.get("last_run") or "")
     if last:
         gap = (datetime.now(timezone.utc) - last).total_seconds()
-        if gap < 5 * 3600:
+        if gap < 4 * 3600:
             return False
     return True
 

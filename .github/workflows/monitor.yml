@@ -2,9 +2,10 @@ name: Glitch & deal monitor
 
 on:
   schedule:
-    # 13:00 и 14:00 UTC = 9:00 по Нью-Йорку (зимой/летом), 01:00 и 02:00 UTC = 21:00.
-    # Внутри monitor.py лишние запуски отсекаются по местному времени и паузе 5 часов.
-    - cron: "0 13,14,1,2 * * *"
+    # Попытки в окнах 9–12 и 21–23 по Нью-Йорку (лето/зима сдвинуты на час).
+    # GitHub запускает cron с задержкой, поэтому попыток несколько: первая, попавшая
+    # в окно и прошедшая паузу 4 часа, делает проверку, остальные выходят сразу.
+    - cron: "0 13,14,15,1,2,3 * * *"
   push:
     branches: [main]
     paths:
@@ -12,10 +13,6 @@ on:
       - ".github/workflows/monitor.yml"
   workflow_dispatch:
     inputs:
-      force:
-        description: "Запустить сейчас, без проверки времени"
-        type: boolean
-        default: true
       test:
         description: "Только проверить уведомление в Telegram"
         type: boolean
@@ -42,6 +39,16 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Код берём из main, а состояние и отчёты — из ветки data.
+      # В main workflow больше ничего не пишет, поэтому пуши с телефона не конфликтуют.
+      - name: Prepare work branch
+        run: |
+          git fetch origin
+          git checkout -B work origin/main
+          if git rev-parse --verify origin/data >/dev/null 2>&1; then
+            git checkout origin/data -- state reports 2>/dev/null || true
+          fi
+
       - name: Run monitor
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,20 +56,19 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-          TEST_NOTIFY: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test == 'true' && '1' || '0' }}
-          MANUAL_RUN: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
           FORCE_RUN: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && '1' || '0' }}
+          MANUAL_RUN: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          TEST_NOTIFY: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test == 'true' && '1' || '0' }}
         run: python3 monitor.py
 
-      - name: Commit report and state
+      - name: Save data branch
         run: |
           git config user.name "deal-monitor"
           git config user.email "deal-monitor@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
             echo "no changes"
-            exit 0
+          else
+            git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
           fi
-          git commit -m "monitor: $(date -u +%Y-%m-%dT%H:%MZ)"
-          git pull --rebase origin main || true
-          git push || (sleep 5 && git pull --rebase origin main && git push)
+          git push -f origin HEAD:data
