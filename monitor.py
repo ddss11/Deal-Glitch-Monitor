@@ -450,6 +450,18 @@ def fetch_kcl():
     return []
 
 
+def write_summary(text):
+    """Пишет строку в сводку запуска GitHub Actions (видно на странице run)."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(text.rstrip() + "\n")
+    except Exception:
+        pass
+
+
 def collect_raw():
     raw = []
     for source, fetcher in (
@@ -465,6 +477,7 @@ def collect_raw():
             print(f"[warn] источник {source} упал: {exc}", flush=True)
             got = []
         print(f"[info] {source}: {len(got)} постов", flush=True)
+        write_summary(f"- {source}: {len(got)} постов")
         for row in got:
             row["source"] = source
             raw.append(row)
@@ -904,6 +917,7 @@ def main():
 
     if not time_to_run(local_now, state):
         print(f"[info] не окно запуска ({local_now.strftime('%H:%M %Z')})", flush=True)
+        write_summary(f"Не окно запуска ({local_now.strftime('%H:%M %Z')}) — пропуск.")
         return 0
 
     raw = collect_raw()
@@ -917,11 +931,13 @@ def main():
 
     resale, home = select(items, stores, state, now)
     print(f"[info] прошло фильтр: перепродажа {len(resale)}, дом {len(home)}", flush=True)
+    write_summary(f"\nПрошло фильтр: перепродажа {len(resale)}, для дома {len(home)}")
 
     state["last_run"] = now.isoformat()
     if not resale and not home:
         save_state(state)
         print("[info] ничего не прошло — молчим", flush=True)
+        write_summary("Отчёт не отправлен: за последние 12 часов ничего не прошло фильтр.")
         return 0
 
     report = build_report(resale, home, stores, local_now)
@@ -948,6 +964,7 @@ def main():
             seen.pop(key, None)
 
     save_state(state)
+    write_summary("\n---\n\n" + report)
     print(report, flush=True)
     return 0
 
