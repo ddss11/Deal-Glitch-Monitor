@@ -1,5 +1,36 @@
 {
- "last_run": null,
- "seen": {},
+ "last_run": "2026-12-29T02:34:01.084433+00:00",
+ "seen": {
+  "1802754cd6823489": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 69.99,
+   "title": "Google Nest Wi-Fi Pro 6E AXE5400 Mesh Router (Linen) $70"
+  },
+  "2f922d6189e33907": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 50.0,
+   "title": "PUMA Men's Avant Tour Leather Golf Shoes for $50"
+  },
+  "46045ac7e5038b37": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 365.0,
+   "title": "Google Pixel 11 512GB Android Smartphone for Mint Mobile for $365 + free expedited shipping"
+  },
+  "6be7f099a00e41b5": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 120.0,
+   "title": "Samsonite Freeform 2-Piece Hardside Luggage Set for $120"
+  },
+  "e86c940622f5d869": {
+   "first": "2026-12-29T02:34:01.084433+00:00",
+   "notified": "2026-12-29T02:34:01.084433+00:00",
+   "price": 150.0,
+   "title": "Under Desk Walking Pad Treadmill w/ 10% Incline & Remote Control for $150"
+  }
+ },
  "stores": {}
 }
