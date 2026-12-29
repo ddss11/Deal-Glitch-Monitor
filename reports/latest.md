@@ -1,19 +1,19 @@
-Глитчи и сильные дилы · 28.12 21:39 America/New_York · ZIP 34771
+Глитчи и сильные дилы · 28.12 21:45 America/New_York · ZIP 34771
 
 ДЛЯ ДОМА / ДЛЯ СЕБЯ
-1. Amazon Echo Dot Max Smart Speaker Bundle w/ USB-C Charging Stand for $84 — $84 вместо $160 (−48%)
-   DealNews → Amazon · https://www.dealnews.com/Amazon-Echo-Dot-Max-Smart-Speaker-Bundle-w-USB-C-Charging-Stand-for-84-free-shipping/22546014.html?iref=rss
-   Для дома/себя · экономия $76
+1. Surundo Virtual Electric Air Drum Set w/ Bluetooth Speaker $49 — $49 вместо $98 (−50%)
+   Slickdeals → Amazon · https://slickdeals.net/f/20580846-surundo-virtual-electric-air-drum-set-w-bluetooth-speaker-49-09-free-shipping?utm_source=rss&utm_content=fp&utm_medium=RSS2
+   Для дома/себя · экономия $49
+   Наличие по 34771: онлайн — проверить перед покупкой (не проверено)
+   Проверить: цену и наличие по 34771, промокод TBM0F50O
+2. Sega Virtua Fighter 5 R.E.V.O. World Stage 30th Anniversary Edition for Nintendo Switch 2 for $20 — $20 вместо $50 (−60%)
+   DealNews → Amazon · https://www.dealnews.com/Sega-Virtua-Fighter-5-R-E-V-O-World-Stage-30-th-Anniversary-Edition-for-Nintendo-Switch-2-for-20-free-shipping-w-Prime/22546013.html?iref=rss
+   Для дома/себя · экономия $30
    Наличие по 34771: онлайн — проверить перед покупкой (не проверено)
    Проверить: цену и наличие по 34771
-2. eufy Security Video Doorbell E340 w/ 2K Dual Cameras & 8GB Local Storage for $100 — $100 вместо $170 (−41%)
-   DealNews → Amazon · https://www.dealnews.com/eufy-Security-Video-Doorbell-E340-w-2-K-Dual-Cameras-8-GB-Local-Storage-for-100-free-shipping/22546047.html?iref=rss
-   Для дома/себя · экономия $70
-   Наличие по 34771: онлайн — проверить перед покупкой (не проверено)
-   Проверить: цену и наличие по 34771
-3. Rectangular Rainfall Shower Head w/ 8-Mode Magnetic Handheld for $70 — $70 вместо $120.69 (−42%)
-   DealNews → Amazon · https://www.dealnews.com/Rectangular-Rainfall-Shower-Head-w-8-Mode-Magnetic-Handheld-for-70-free-shipping/22546046.html?iref=rss
-   Для дома/себя · экономия $50.69
+3. Prime Video Digital Deals for From $1.99/mo. for 2 Months — $1.99 вместо $13.27 (−85%)
+   DealNews → Amazon · https://www.dealnews.com/Prime-Video-Digital-Deals-for-From-1-99-mo-for-2-Months/22545441.html?iref=rss
+   Для дома/себя · экономия $11.28
    Наличие по 34771: онлайн — проверить перед покупкой (не проверено)
    Проверить: цену и наличие по 34771
 
