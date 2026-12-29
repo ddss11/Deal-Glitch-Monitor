@@ -50,6 +50,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           TEST_NOTIFY: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test == 'true' && '1' || '0' }}
+          MANUAL_RUN: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
           FORCE_RUN: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && '1' || '0' }}
         run: python3 monitor.py
 

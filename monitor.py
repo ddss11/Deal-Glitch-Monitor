@@ -1003,6 +1003,9 @@ def main():
 
     raw = collect_raw()
     stores = get_stores(state)
+    write_summary(
+        "Telegram: токен " + ("есть" if os.environ.get("TELEGRAM_BOT_TOKEN") else "НЕ задан (секрет TELEGRAM_BOT_TOKEN)")
+    )
 
     items = []
     for row in raw:
@@ -1018,7 +1021,16 @@ def main():
     if not resale and not home:
         save_state(state)
         print("[info] ничего не прошло — молчим", flush=True)
-        write_summary("Отчёт не отправлен: за последние 12 часов ничего не прошло фильтр.")
+        if os.environ.get("MANUAL_RUN") == "1":
+            text = (
+                f"Проверка вручную · {local_now.strftime('%d.%m %H:%M')} America/New_York · ZIP {ZIP}\n"
+                "Новых дилов нет: всё, что нашлось, уже присылали раньше или не прошло фильтр."
+            )
+            delivered = send_telegram(text, state)
+            save_state(state)
+            write_summary("Ручная проверка: новых дилов нет, Telegram " + ("— отправлено" if delivered else "— не сработал"))
+        else:
+            write_summary("Отчёт не отправлен: за последние 12 часов ничего не прошло фильтр.")
         return 0
 
     report = build_report(resale, home, stores, local_now)
