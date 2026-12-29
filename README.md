@@ -39,8 +39,10 @@ Glitch Society) без входа не отдаются; их можно под�
 
 ## Куда приходит отчёт
 
-1. Telegram — если в настройках репозитория (Settings → Secrets) заданы
-   `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
+1. Telegram — если в настройках репозитория (Settings → Secrets and variables → Actions)
+   задан `TELEGRAM_BOT_TOKEN` от @BotFather. `TELEGRAM_CHAT_ID` необязателен: скрипт сам
+   возьмёт id из последнего сообщения боту (напиши боту `/start` перед запуском проверки)
+   или его можно указать вручную.
 2. Иначе создаётся issue в этом репозитории (GitHub пришлёт письмо), а текст
    отчёта лежит в `reports/latest.md`.
 

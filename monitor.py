@@ -891,10 +891,36 @@ def write_report(report, local_now):
             fh.write(report + "\n")
 
 
-def send_telegram(text):
+def telegram_chat_id(token, state):
+    """chat_id из секрета, из state или из последнего сообщения боту (getUpdates)."""
+    chat = (os.environ.get("TELEGRAM_CHAT_ID") or "").strip()
+    if chat:
+        return chat
+    cached = str(state.get("telegram_chat_id") or "").strip()
+    if cached:
+        return cached
+    try:
+        data = json.loads(http_get(f"https://api.telegram.org/bot{token}/getUpdates?timeout=0", retries=0) or "{}")
+        for update in reversed(data.get("result") or []):
+            message = update.get("message") or update.get("channel_post") or {}
+            chat_obj = message.get("chat") or {}
+            if chat_obj.get("id"):
+                found = str(chat_obj["id"])
+                state["telegram_chat_id"] = found
+                print(f"[info] telegram chat_id найден: {found}", flush=True)
+                return found
+    except Exception as exc:
+        print(f"[warn] telegram getUpdates: {exc}", flush=True)
+    return ""
+
+
+def send_telegram(text, state):
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat = os.environ.get("TELEGRAM_CHAT_ID")
-    if not token or not chat:
+    if not token:
+        return False
+    chat = telegram_chat_id(token, state)
+    if not chat:
+        print("[warn] telegram: нет chat_id — напиши боту /start и запусти ещё раз", flush=True)
         return False
     chunks = [text[i : i + 3900] for i in range(0, len(text), 3900)]
     try:
@@ -985,7 +1011,7 @@ def main():
     report = build_report(resale, home, stores, local_now)
     write_report(report, local_now)
 
-    delivered = send_telegram(report)
+    delivered = send_telegram(report, state)
     if not delivered:
         create_github_issue(report, local_now)
 

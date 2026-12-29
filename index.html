@@ -88,7 +88,7 @@
   <button id="refresh">Обновить</button>
 
   <footer>
-    Отчёт появляется здесь после каждой проверки, если что-то прошло фильтр.
+    Отчёт берётся из репозитория на GitHub (файл reports/latest.md), куда его пишет проверка по расписанию.
     Пусто — значит за последние 12 часов сильных дилов не было.
   </footer>
 </main>
@@ -125,40 +125,53 @@ function formatLocal(iso) {
   }
 }
 
+const GITHUB_RAW = "https://raw.githubusercontent.com/ddss11/Deal-Glitch-Monitor/main/";
+
+async function getText(path) {
+  const sources = [
+    GITHUB_RAW + path + "?t=" + Date.now(),
+    path + "?t=" + Date.now(),
+  ];
+  for (const url of sources) {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) return await res.text();
+    } catch (err) {
+      // пробуем следующий источник
+    }
+  }
+  return null;
+}
+
 async function loadReport() {
   reportEl.textContent = "…";
   dotEl.className = "dot";
   statusEl.textContent = "Загружаю последний отчёт…";
 
-  try {
-    const res = await fetch("reports/latest.md", { cache: "no-store" });
-    if (!res.ok) {
-      reportEl.innerHTML = '<span class="muted">Отчётов пока нет — за последнюю проверку ничего не прошло фильтр.</span>';
-    } else {
-      const text = (await res.text()).trim();
-      if (!text) {
-        reportEl.innerHTML = '<span class="muted">Отчёт пустой.</span>';
-      } else {
-        reportEl.innerHTML = linkify(text);
-      }
-    }
-  } catch (err) {
-    reportEl.innerHTML = '<span class="muted">Не удалось загрузить отчёт.</span>';
+  const report = await getText("reports/latest.md");
+  if (report === null) {
+    reportEl.innerHTML =
+      '<span class="muted">Отчёт не найден. Если репозиторий на GitHub приватный, страница его не прочитает — ' +
+      "сделай репозиторий публичным (Settings → General → Change visibility → Public).</span>";
+  } else if (!report.trim()) {
+    reportEl.innerHTML = '<span class="muted">Отчёт пустой.</span>';
+  } else {
+    reportEl.innerHTML = linkify(report.trim());
   }
 
+  const stateRaw = await getText("state/state.json");
+  let state = null;
   try {
-    const res = await fetch("state/state.json", { cache: "no-store" });
-    const state = await res.json();
-    if (state && state.last_run) {
-      dotEl.className = "dot ok";
-      statusEl.textContent = "Последняя проверка: " + formatLocal(state.last_run) + " (NY)";
-    } else {
-      dotEl.className = "dot wait";
-      statusEl.textContent = "Проверок ещё не было — расписание стартует в ближайшие 9:00 или 21:00.";
-    }
+    state = stateRaw ? JSON.parse(stateRaw) : null;
   } catch (err) {
+    state = null;
+  }
+  if (state && state.last_run) {
+    dotEl.className = "dot ok";
+    statusEl.textContent = "Последняя проверка: " + formatLocal(state.last_run) + " (NY)";
+  } else {
     dotEl.className = "dot wait";
-    statusEl.textContent = "Расписание ещё не запускалось.";
+    statusEl.textContent = "Проверок ещё не было — расписание стартует в ближайшие 9:00 или 21:00.";
   }
 }
 
