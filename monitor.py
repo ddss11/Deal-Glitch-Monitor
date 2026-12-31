@@ -1025,63 +1025,30 @@ def describe(item, stores, stream, index):
     price = money(item["price"])
     orig = money(item["orig"]) if item["orig"] else None
     pct = f"−{int(item['pct'])}%" if item["pct"] else ""
-    price_line = f"{price} вместо {orig} ({pct})" if orig else price
-    if not orig and item["bypass"]:
-        price_line += " · проходит как глитч/бесплатное"
-
-    retailer = item["retailer"] or "ритейлер не указан"
-    lines = [f"{index}. {item['title']} — {price_line}"]
-    lines.append(f"   {item['source']} → {retailer} · {item['url']}")
-
-    if stream == "resale":
-        lines.append(
-            f"   Перепродажа ≈ {money(item['resale_est'])} → после 13% eBay и налога 7.5%: "
-            f"чистая ≈ {money(item['profit'])} (локально без комиссии ≈ {money(item['local_profit'])})"
-        )
+    if orig and pct:
+        price_line = f"{price} вместо {orig} ({pct})"
+    elif orig:
+        price_line = f"{price} вместо {orig}"
     else:
-        saving = item.get("saving")
-        saving_txt = f"экономия {money(saving)}" if saving else "бесплатно/почти бесплатно"
-        label = "Одежда" if stream == "clothes" else "Для дома/себя"
-        lines.append(f"   {label} · {saving_txt}")
-
-    if item["chain"]:
-        lines.append(f"   {store_line(item['chain'], stores, item['store_mention'])}")
-    elif item.get("flags", set()) & {"store"}:
-        lines.append("   Наличие рядом (34771): не проверено")
-    else:
-        lines.append("   Наличие по 34771: онлайн — проверить перед покупкой (не проверено)")
-
-    checks = ["цену и наличие по 34771"]
-    if stream == "resale":
-        checks.append("проданные лоты на eBay (comps)")
-    if item["chain"]:
-        checks.append("остаток в магазине (онлайн не виден)")
-    if item.get("promo"):
-        checks.append(f"промокод {item['promo']}")
-    lines.append("   Проверить: " + ", ".join(checks))
-    return "\n".join(lines)
+        price_line = price
+    return f"{index}. {item['title']} — {price_line}\n{item['url']}"
 
 
 def build_report(resale, home, clothes, stores, local_now):
     stamp = local_now.strftime("%d.%m %H:%M")
-    parts = [f"Глитчи и сильные дилы · {stamp} America/New_York · ZIP {ZIP}"]
-    if resale:
+    parts = [f"Глитчи и сильные дилы · {stamp} · ZIP {ZIP}"]
+    for header, items, stream in (
+        ("ПЕРЕПРОДАЖА", resale, "resale"),
+        ("ОДЕЖДА (от 60%)", clothes, "clothes"),
+        ("ДЛЯ ДОМА / ДЛЯ СЕБЯ", home, "home"),
+    ):
+        if not items:
+            continue
         parts.append("")
-        parts.append("ПЕРЕПРОДАЖА")
-        for i, item in enumerate(resale, 1):
-            parts.append(describe(item, stores, "resale", i))
-    if clothes:
-        parts.append("")
-        parts.append("ОДЕЖДА (скидка от 60%)")
-        for i, item in enumerate(clothes, 1):
-            parts.append(describe(item, stores, "clothes", i))
-    if home:
-        parts.append("")
-        parts.append("ДЛЯ ДОМА / ДЛЯ СЕБЯ")
-        for i, item in enumerate(home, 1):
-            parts.append(describe(item, stores, "home", i))
-    parts.append("")
-    parts.append("Цены и остатки не проверены на сайте ритейлера, если не сказано иное.")
+        parts.append(header)
+        for i, item in enumerate(items, 1):
+            parts.append("")
+            parts.append(describe(item, stores, stream, i))
     return "\n".join(parts)
 
 
